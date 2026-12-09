@@ -529,6 +529,9 @@ const TIPOS_CENTRO = [['UE fiscal', 'Unidades educativas fiscales'], ['UE de con
   ['CEE', 'Centros de educación especial'], ['CEA', 'Centros de educación alternativa']];
 
 const NIVELES = ['Inicial', 'Primaria', 'Secundaria'];
+// El proyecto de mochilas (SMCI-09) registra además «Morrales» como una opción más de carga.
+const nivelesDe = p => p.codigo === 'SMCI-09' || /mochila|morral/i.test(p.unidad_producto || '') ? [...NIVELES, 'Morrales'] : NIVELES;
+const listaNiveles = p => { const n = nivelesDe(p); return n.slice(0, -1).join(', ') + ' o ' + n[n.length - 1]; };
 const juegos = t => Number(t.cantidad || 0);
 // Unidad de medida de los productos del proyecto: «juegos de mobiliario», «mochilas o morrales»…
 const unidadDe = p => p.unidad_producto || 'juegos de mobiliario';
@@ -548,8 +551,9 @@ function Entregas({ p, tareas, editable, ctx, listo, fallo, puedeTocar = () => f
   const entregas = tareas.filter(t => t.tipo === 'Producto')
     .sort((a, b) => (a.fecha_fin_original || '9').localeCompare(b.fecha_fin_original || '9') || (a.orden ?? 0) - (b.orden ?? 0));
   const hechas = entregas.filter(t => t.estado === 'Concluida' && !t._prop);   // solo lo validado suma
+  const NIV = nivelesDe(p);
   const nivel = (t, n) => (t.niveles || {})[n];
-  const asignado = t => NIVELES.reduce((a, n) => a + Number(nivel(t, n) || 0), 0);
+  const asignado = t => NIV.reduce((a, n) => a + Number(nivel(t, n) || 0), 0);
   const porAsignar = t => Math.max(0, juegos(t) - asignado(t));
   const totNivel = n => hechas.reduce((a, t) => a + Number(nivel(t, n) || 0), 0);
   const totJuegos = hechas.reduce((a, t) => a + juegos(t), 0);
@@ -573,26 +577,26 @@ function Entregas({ p, tareas, editable, ctx, listo, fallo, puedeTocar = () => f
     ${!entregas.length && !editable ? html`<div class="vacio">Aún no hay entregas registradas.</div>` : html`
     <div class="tabla-env"><table class="tabla-productos">
       <thead><tr><th rowspan="2">N.º</th><th rowspan="2">Fecha</th><th rowspan="2">Unidad educativa</th><th rowspan="2">Categoría</th><th rowspan="2" class="num">N.º de U.E.</th>
-          <th colspan="3" class="centro">${unidadDe(p)[0].toUpperCase() + unidadDe(p).slice(1)} por nivel</th><th rowspan="2" class="num">Total ${unidadCorta(p)}</th><th rowspan="2">Evidencia</th>${editable && html`<th rowspan="2"></th>`}</tr>
-        <tr>${NIVELES.map(n => html`<th class="num">${n}</th>`)}</tr></thead>
+          <th colspan=${NIV.length} class="centro">${unidadDe(p)[0].toUpperCase() + unidadDe(p).slice(1)} por nivel</th><th rowspan="2" class="num">Total ${unidadCorta(p)}</th><th rowspan="2">Evidencia</th>${editable && html`<th rowspan="2"></th>`}</tr>
+        <tr>${NIV.map(n => html`<th class="num">${n}</th>`)}</tr></thead>
       <tbody>${entregas.map((t, i) => html`<tr>
           <td>${t.codigo || i + 1}${t._prop ? html`<br/><span class="etiqueta" title=${'Registrada por ' + (t._autorNombre || '')}>Por validar</span>` : ''}</td>
           <td class="nowrap">${c(t, 'fecha_fin_original', t.fecha_fin_original, { tipo: 'date', mostrar: fecha(t.fecha_fin_original) })}</td>
           <td>${c(t, 'nombre', t.nombre, { tipo: 'text', negrita: true })}</td>
           <td>${c(t, 'tipo_centro', t.tipo_centro, { opciones: TIPOS_CENTRO, mostrar: t.tipo_centro && nombreTipo(t.tipo_centro) })}</td>
           <td class="num">${t.centros ?? 1}</td>
-          ${NIVELES.map(n => html`<td class="num">${c(t, 'nivel:' + n, nivel(t, n), { tipo: 'number' })}</td>`)}
-          <td class="num"><b>${juegos(t) || ''}</b>${porAsignar(t) > 0 && html`<div class="ayuda" title="Cantidad registrada sin nivel: anótela en Inicial, Primaria o Secundaria">${porAsignar(t)} sin nivel</div>`}</td>
+          ${NIV.map(n => html`<td class="num">${c(t, 'nivel:' + n, nivel(t, n), { tipo: 'number' })}</td>`)}
+          <td class="num"><b>${juegos(t) || ''}</b>${porAsignar(t) > 0 && html`<div class="ayuda" title=${'Cantidad registrada sin nivel: anótela en ' + listaNiveles(p)}>${porAsignar(t)} sin nivel</div>`}</td>
           <td class="ayuda">${c(t, 'evidencia', t.evidencia, { tipo: 'text' })}</td>
           ${editable && html`<td class="nowrap">${puedeTocar(t) ? html`<div class="acciones"><button onClick=${() => setForm(t)}>Editar</button>
               ${t._prop && html`<button class="peligro" onClick=${() => retirar(t)}>Eliminar</button>`}
               ${!t._prop && html`<button class="peligro" onClick=${() => eliminarValidada(t)}>Eliminar</button>`}</div>`
             : html`<span class="ayuda" title="Entrega validada: para cambiarla o eliminarla consulte al administrador">🔒 Validada</span>`}</td>`}</tr>`)}</tbody>
       <tfoot><tr class="total"><td colspan="5"><b>Total ${unidadDe(p)} por nivel</b></td>
-          ${NIVELES.map(n => html`<td class="num"><b>${totNivel(n)}</b></td>`)}
+          ${NIV.map(n => html`<td class="num"><b>${totNivel(n)}</b></td>`)}
           <td class="num"><b>${totJuegos}</b>${totPorAsignar > 0 && html`<div class="ayuda">${totPorAsignar} sin nivel</div>`}</td><td colspan=${editable ? 2 : 1}></td></tr>
         <tr class="total"><td colspan="5"><b>Unidades educativas atendidas</b></td>
-          <td colspan="3" class="num"><b>${at} de ${meta}</b></td><td class="num"><b>${pct(at, meta)} %</b></td><td colspan=${editable ? 2 : 1} class="ayuda">avance respecto al total de centros educativos</td></tr></tfoot>
+          <td colspan=${NIV.length} class="num"><b>${at} de ${meta}</b></td><td class="num"><b>${pct(at, meta)} %</b></td><td colspan=${editable ? 2 : 1} class="ayuda">avance respecto al total de centros educativos</td></tr></tfoot>
     </table></div>`}
     ${form && html`<${FormEntrega} t=${form} p=${p} ctx=${ctx} onCerrar=${() => setForm(null)} onGuardado=${m => { setForm(null); listo(m); }} />`}
   </div>`;
@@ -642,7 +646,7 @@ function Celda({ t, p, ctx, listo, editable, campo, valor, tipo, opciones, mostr
 const colEntregas = p => [
   { titulo: 'N.º', campo: 'codigo' }, { titulo: 'Fecha de entrega', valor: t => fecha(t.fecha_fin_original) }, { titulo: 'Unidad educativa', campo: 'nombre', ancho: 40 },
   { titulo: 'Categoría', campo: 'tipo_centro' }, { titulo: 'N.º de U.E.', campo: 'ue' },
-  ...NIVELES.map(n => ({ titulo: unidadCorta(p)[0].toUpperCase() + unidadCorta(p).slice(1) + ' ' + n, valor: t => (t.niveles || {})[n] ?? '' })),
+  ...nivelesDe(p).map(n => ({ titulo: unidadCorta(p)[0].toUpperCase() + unidadCorta(p).slice(1) + ' ' + n, valor: t => (t.niveles || {})[n] ?? '' })),
   { titulo: 'Sin nivel', campo: 'por_asignar' }, { titulo: 'Total ' + unidadDe(p), campo: 'cantidad' },
   { titulo: 'Estudiantes beneficiados', campo: 'estudiantes' }, { titulo: 'Descripción', campo: 'observaciones', ancho: 60 },
   { titulo: 'Evidencia', campo: 'evidencia', ancho: 30 }, { titulo: 'Estado', campo: 'estado' },
@@ -668,7 +672,7 @@ function FormEntrega({ t, p, ctx, onCerrar, onGuardado }) {
     if (!d.tipo_centro) return setErr('Elija la categoría de la unidad educativa (fiscal, de convenio, especial o alternativa).');
     if (!d.fecha) return setErr('Indique la fecha de entrega.');
     if (!total) return setErr(`Indique la cantidad de ${unidadDe(p)} entregados.`);
-    if (d.lineas.some(l => entero(l.juegos) && !l.nivel)) return setErr('Elija el nivel de cada fila (Inicial, Primaria o Secundaria).');
+    if (d.lineas.some(l => entero(l.juegos) && !l.nivel)) return setErr('Elija el nivel de cada fila (' + listaNiveles(p) + ').');
     if (!entero(d.centros)) return setErr('Indique cuántas unidades educativas se atendieron en esta entrega (1 o más).');
     const fila = { nombre: d.nombre.trim().replace(/\s+/g, ' '), tipo_centro: d.tipo_centro, cantidad: total, niveles: niv, centros: entero(d.centros),
       estudiantes: entero(d.estudiantes), observaciones: d.detalle.trim() || null, evidencia: d.evidencia.trim() || null };
@@ -709,7 +713,7 @@ function FormEntrega({ t, p, ctx, onCerrar, onGuardado }) {
         <legend>${unidadDe(p)[0].toUpperCase() + unidadDe(p).slice(1)} entregados <span class="ayuda">(unidad de medida: ${unidadCorta(p).replace(/s$/, '')})</span></legend>
         ${d.lineas.map((l, i) => html`<div class="form" style="margin:0 0 .4rem;align-items:end">
           <label>Nivel<select value=${l.nivel} onChange=${e => linea(i, 'nivel', e.target.value)}>
-            <option value="">Elija…</option>${NIVELES.map(n => html`<option>${n}</option>`)}</select></label>
+            <option value="">Elija…</option>${nivelesDe(p).map(n => html`<option>${n}</option>`)}</select></label>
           <label>Cantidad de ${unidadCorta(p)}<input type="number" min="0" step="1" value=${l.juegos} onInput=${e => linea(i, 'juegos', e.target.value)} /></label>
           ${d.lineas.length > 1 && html`<button type="button" onClick=${() => setD(x => ({ ...x, lineas: x.lineas.filter((_, j) => j !== i) }))}>Quitar</button>`}
         </div>`)}
