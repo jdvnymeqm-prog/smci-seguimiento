@@ -424,6 +424,8 @@ function RespaldoMensual({ ctx }) {
     <p class="ayuda">Cada último día del mes (21:37, hora de La Paz) una tarea programada copia todo a la carpeta <b>SMCI</b> de Google Drive del administrador, en una carpeta «Mes DD-MM-AAAA» con la hoja «Resumen de proyectos SMCI» y un documento por código de proyecto, separados en «dentro» y «fuera» del plan de gobierno.</p>
     <p>Último respaldo en Drive: <b>${drive?.fecha ? fechaHora(drive.fecha) + ' · carpeta «' + drive.carpeta + '»' : 'todavía ninguno'}</b>
       ${drive?.url && html` · <a href=${drive.url} target="_blank" rel="noopener">Abrir en Drive</a>`}</p>
+    <p class="ayuda">📥 <b>Descarga semanal a la PC:</b> cada semana todo el contenido de su Google Drive pasa a <b>Documentos\\PLATAFORMA DE PROYECTOS</b>, en una carpeta «AAAA-MM-DD - Descarga semanal de Google Drive» con las mismas carpetas de Drive y una lista de archivos; Drive queda vacío para ahorrar espacio.
+      <a href="/descargas/Instalar-descarga-semanal.cmd" download>Descargar el instalador para Windows</a> (se ejecuta una sola vez en la PC).</p>
     <hr style="border:0;border-top:1px solid var(--borde);margin:1rem 0" />
     <h3 style="margin-top:0">💾 Respaldo a la computadora (manual)</h3>
     <p class="ayuda">Descarga todo en una carpeta <b>«${nombreCarpetaMes()}»</b>: el Excel con toda la información, el respaldo de la base
