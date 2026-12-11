@@ -53,8 +53,29 @@ function Configurar-Drive {
   if (-not (Esta-Configurado)) { throw 'No se pudo conectar con Google Drive. Vuelva a ejecutar el instalador.' }
 }
 
+# Interruptor de la app (Administración → Respaldos): si está desactivada, no se descarga ni se borra nada.
+function Descarga-Activa {
+  $url = 'https://awzuhwyrukxzzdbcocer.supabase.co/rest/v1/rpc/descarga_semanal_activa'
+  $key = 'sb_publishable_6eOTdoTgpWw4wOVTKy9nLg_O_WKcsu-'
+  $regs = Join-Path $Base '_Registro de descargas'
+  New-Item -ItemType Directory -Force -Path $regs | Out-Null
+  $aviso = Join-Path $regs 'estado.txt'
+  try {
+    $activa = Invoke-RestMethod -Method Post -Uri $url -Headers @{ apikey = $key; Authorization = "Bearer $key" } -ContentType 'application/json' -Body '{}'
+  } catch {
+    $m = (Get-Date -Format 's') + '  No se pudo consultar si la descarga está activa (sin internet o app no disponible). No se descargó nada; se intentará la próxima semana.'
+    Add-Content -Path $aviso -Value $m; Escribir $m 'Yellow'; return $false
+  }
+  if ($activa -ne $true) {
+    $m = (Get-Date -Format 's') + '  Descarga semanal DESACTIVADA en la app: no se descargó ni se borró nada de Google Drive.'
+    Add-Content -Path $aviso -Value $m; Escribir $m 'Yellow'; return $false
+  }
+  return $true
+}
+
 function Descargar {
   $ErrorActionPreference = 'Continue'
+  if (-not (Descarga-Activa)) { return }
   $hoy  = Get-Date -Format 'yyyy-MM-dd'
   $dest = Join-Path $Base "$hoy - Descarga semanal de Google Drive"
   $regs = Join-Path $Base '_Registro de descargas'
@@ -115,6 +136,7 @@ try {
     Escribir '  - Lo movido pasa a la papelera de Drive y se vacía en la descarga siguiente (una semana para recuperar).'
     Escribir '  - OJO: los archivos de carpetas que comparte con otras personas también dejarán de estar para ellas.'
     Escribir '  - Lo "Compartido conmigo" (de otros dueños) no se toca.'
+    Escribir '  - Puede activarla o desactivarla cuando quiera en la app: Administración → Respaldos.'
     Escribir ''
     if ((Read-Host 'Escriba S y pulse Enter para continuar') -notmatch '^[sS]') { Escribir 'Cancelado. No se hizo ningún cambio.'; exit 0 }
     if ($PSCommandPath -and ($PSCommandPath -ne $Script)) { Copy-Item $PSCommandPath $Script -Force }

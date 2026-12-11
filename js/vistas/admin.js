@@ -403,6 +403,31 @@ function Bloqueo({ ctx }) {
   </div>`;
 }
 
+// Interruptor de la descarga semanal de Google Drive a la PC: el programa de la PC lo consulta antes de cada descarga
+function DescargaSemanal({ ctx }) {
+  const actual = ctx.cat.config.descarga_semanal_pc || { activo: true };
+  const [msg, setMsg] = useState({});
+  async function cambiar(activo) {
+    if (!confirm(activo ? '¿Activar la descarga semanal? En la próxima fecha programada, todo el contenido de Google Drive pasará a la PC y Drive quedará vacío.'
+      : '¿Desactivar la descarga semanal? Google Drive conservará sus archivos y no se descargará nada hasta que la active de nuevo.')) return;
+    const valor = { activo, cambiado: new Date().toISOString(), por: ctx.perfil.nombre || 'Administrador' };
+    const { error } = await sb.from('config').upsert({ clave: 'descarga_semanal_pc', valor }).select('clave').single();
+    if (error) return setMsg({ err: mensajeError(error) });
+    setMsg({ ok: activo ? 'Descarga semanal activada.' : 'Descarga semanal desactivada: Drive no se vaciará.' }); ctx.recargar();
+  }
+  return html`<div style="margin:.8rem 0">
+    <${Aviso} tipo="ok">${msg.ok}<//><${Aviso} tipo="error">${msg.err}<//>
+    <p style="margin:.2rem 0">📥 <b>Descarga semanal a la PC:</b> ${actual.activo
+      ? html`<span class="pill" style="background:#dff3e4;color:#1d6b36">Activada</span>`
+      : html`<span class="pill" style="background:#fde8e8;color:#9b1c1c">Desactivada</span>`}
+      ${actual.cambiado && html`<span class="ayuda"> desde ${fechaHora(actual.cambiado)}${actual.por ? ' · ' + actual.por : ''}</span>`}
+      ${' '}<button class=${actual.activo ? 'peligro' : 'prim'} onClick=${() => cambiar(!actual.activo)}>${actual.activo ? 'Desactivar' : 'Activar'}</button></p>
+    <p class="ayuda">Activada: cada semana todo el contenido de su Google Drive pasa a <b>Documentos\\PLATAFORMA DE PROYECTOS</b>, en una carpeta «AAAA-MM-DD - Descarga semanal de Google Drive» con las mismas carpetas de Drive y una lista de archivos, y Drive queda vacío para ahorrar espacio.
+      Desactivada: el programa de la PC no descarga ni borra nada (los archivos siguen en Drive).
+      <a href="/descargas/Instalar-descarga-semanal.cmd" download>Descargar el instalador para Windows</a> (se ejecuta una sola vez en la PC).</p>
+  </div>`;
+}
+
 // ---------------------------------------------------------------------
 // Respaldo mensual a la computadora (carpeta «Mes DD-MM-AAAA» en el Escritorio)
 function RespaldoMensual({ ctx }) {
@@ -424,8 +449,7 @@ function RespaldoMensual({ ctx }) {
     <p class="ayuda">Cada último día del mes (21:37, hora de La Paz) una tarea programada copia todo a la carpeta <b>SMCI</b> de Google Drive del administrador, en una carpeta «Mes DD-MM-AAAA» con la hoja «Resumen de proyectos SMCI» y un documento por código de proyecto, separados en «dentro» y «fuera» del plan de gobierno.</p>
     <p>Último respaldo en Drive: <b>${drive?.fecha ? fechaHora(drive.fecha) + ' · carpeta «' + drive.carpeta + '»' : 'todavía ninguno'}</b>
       ${drive?.url && html` · <a href=${drive.url} target="_blank" rel="noopener">Abrir en Drive</a>`}</p>
-    <p class="ayuda">📥 <b>Descarga semanal a la PC:</b> cada semana todo el contenido de su Google Drive pasa a <b>Documentos\\PLATAFORMA DE PROYECTOS</b>, en una carpeta «AAAA-MM-DD - Descarga semanal de Google Drive» con las mismas carpetas de Drive y una lista de archivos; Drive queda vacío para ahorrar espacio.
-      <a href="/descargas/Instalar-descarga-semanal.cmd" download>Descargar el instalador para Windows</a> (se ejecuta una sola vez en la PC).</p>
+    <${DescargaSemanal} ctx=${ctx} />
     <hr style="border:0;border-top:1px solid var(--borde);margin:1rem 0" />
     <h3 style="margin-top:0">💾 Respaldo a la computadora (manual)</h3>
     <p class="ayuda">Descarga todo en una carpeta <b>«${nombreCarpetaMes()}»</b>: el Excel con toda la información, el respaldo de la base
