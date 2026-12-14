@@ -3,8 +3,9 @@
 # Cada semana mueve todo el contenido de "Mi unidad" de Google Drive (solo archivos de su propiedad)
 # a  Documentos\PLATAFORMA DE PROYECTOS\AAAA-MM-DD - Descarga semanal de Google Drive\
 # respetando las carpetas originales, y deja en Drive solo las carpetas vacías.
-# Los archivos movidos quedan una semana en la papelera de Drive (para recuperarlos si hiciera falta);
-# la descarga siguiente vacía la papelera y así se libera el espacio.
+# Los archivos movidos quedan una semana en la papelera de Drive (para recuperarlos si hiciera falta).
+# La descarga siguiente primero COPIA a la PC todo lo que haya en la papelera (también lo que usted
+# haya borrado a mano en Drive) y solo después la vacía; si la copia falla, no la vacía.
 #
 # Instalar (una sola vez):  ejecute "Instalar-descarga-semanal.cmd"  (o este script con -Instalar).
 # Descargar ahora a mano:   ejecute este script sin parámetros.
@@ -82,11 +83,30 @@ function Descargar {
   New-Item -ItemType Directory -Force -Path $regs | Out-Null
   $log  = Join-Path $regs "$hoy.log"
 
-  # 1) Vaciar la papelera de Drive: contiene lo que se movió la semana anterior (ya está en la PC).
-  #    En la primera descarga no se toca la papelera, para no borrar lo que usted ya tuviera ahí.
+  # 1) Papelera de Drive: ANTES de vaciarla se copia a la PC todo lo que tenga, para que nada se pierda.
+  #    Lo que ya se descargó la semana anterior (idéntico) no se vuelve a copiar.
+  #    Si la copia falla, la papelera NO se vacía y se reintenta la próxima semana.
+  #    En la primera descarga no se toca la papelera.
   if (Test-Path $Marca) {
-    Escribir 'Vaciando la papelera de Drive (archivos de la descarga anterior)...'
-    & $Rclone cleanup "${Remoto}:" --log-file $log --log-level INFO
+    $papelera = Join-Path $Base "$hoy - Papelera de Google Drive (copia antes de vaciar)"
+    $anterior = Get-ChildItem $Base -Directory | Where-Object { $_.Name -like '*- Descarga semanal de Google Drive' -and $_.Name -lt $hoy } |
+                Sort-Object Name -Descending | Select-Object -First 1
+    $comparar = @(); if ($anterior) { $comparar = @('--compare-dest', $anterior.FullName) }
+    Escribir "Copiando la papelera de Drive a: $papelera" 'Cyan'
+    & $Rclone copy "${Remoto}:" $papelera --drive-trashed-only --drive-auth-owner-only --drive-skip-shortcuts `
+        --drive-export-formats 'docx,xlsx,pptx,pdf,svg' @comparar `
+        --transfers 4 --retries 5 --low-level-retries 20 --log-file $log --log-level INFO
+    $copiaPapelera = $LASTEXITCODE
+    if ($copiaPapelera -eq 0) {
+      if (Test-Path $papelera) {
+        $n = (Get-ChildItem $papelera -Recurse -File).Count
+        if ($n -eq 0) { Remove-Item $papelera -Recurse -Force } else { Escribir "Papelera copiada: $n archivo(s) en $papelera" 'Green' }
+      }
+      Escribir 'Vaciando la papelera de Drive (todo ya está en la PC)...'
+      & $Rclone cleanup "${Remoto}:" --log-file $log --log-level INFO
+    } else {
+      Escribir "No se pudo copiar toda la papelera (código $copiaPapelera): NO se vació, para no perder nada. Detalle en: $log" 'Yellow'
+    }
   }
 
   # 2) Mover todo a la PC. Los documentos de Google se guardan como Word, Excel, PowerPoint o PDF.
