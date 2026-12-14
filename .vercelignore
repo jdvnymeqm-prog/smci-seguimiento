@@ -2,3 +2,4 @@ supabase/
 respaldo-drive/
 .github/
 *.md
+.claude/
