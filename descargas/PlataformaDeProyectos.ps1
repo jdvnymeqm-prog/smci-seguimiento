@@ -3,6 +3,8 @@
 # Cada semana mueve todo el contenido de "Mi unidad" de Google Drive (solo archivos de su propiedad)
 # a  Documentos\PLATAFORMA DE PROYECTOS\AAAA-MM-DD - Descarga semanal de Google Drive\
 # respetando las carpetas originales, y deja en Drive solo las carpetas vacías.
+# NUNCA mueve los ENTREGABLES: toda carpeta o archivo cuyo nombre diga "entregable" se queda en Drive
+# (por ejemplo "SMCI - Reporte Mensual de Avances - Julio 2026 - Paquete entregable").
 # Los archivos movidos quedan una semana en la papelera de Drive (para recuperarlos si hiciera falta).
 # La descarga siguiente primero COPIA a la PC todo lo que haya en la papelera (también lo que usted
 # haya borrado a mano en Drive) y solo después la vacía; si la copia falla, no la vacía.
@@ -110,9 +112,11 @@ function Descargar {
   }
 
   # 2) Mover todo a la PC. Los documentos de Google se guardan como Word, Excel, PowerPoint o PDF.
-  Escribir "Descargando Google Drive a: $dest" 'Cyan'
+  #    Los ENTREGABLES se quedan en Drive: se excluye toda carpeta o archivo con "entregable" en el nombre.
+  Escribir "Descargando Google Drive a: $dest (los entregables se quedan en Drive)" 'Cyan'
   & $Rclone move "${Remoto}:" $dest `
       --drive-auth-owner-only --drive-skip-shortcuts --drive-use-trash=true `
+      --ignore-case --exclude '*entregable*/**' --exclude '*entregable*' `
       --drive-export-formats 'docx,xlsx,pptx,pdf,svg' `
       --transfers 4 --retries 5 --low-level-retries 20 `
       --log-file $log --log-level INFO --progress
